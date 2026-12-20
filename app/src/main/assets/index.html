@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1117" />
+  <meta name="description" content="Alineación de antenas Yagi con brújula y GPS. Funciona sin conexión tras la primera carga." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>YagiAlign 4G Pro</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --bg-card: #121b24;
+      --bg-input: #0e161e;
+      --border: #1e2d3d;
+      --text: #eef4f8;
+      --text-muted: #8aa0b5;
+      --cyan: #00e5ff;
+      --green: #00e676;
+      --orange: #ff9100;
+      --red: #ff3d57;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      --radius: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 12px 12px 84px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, #101922, #0d151d);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(0, 229, 255, 0.12);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--cyan);
+      font-family: var(--mono);
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .status-pill.ok {
+      color: var(--green);
+      border-color: rgba(0, 230, 118, 0.45);
+      background: rgba(0, 230, 118, 0.1);
+    }
+
+    .status-pill.warn {
+      color: var(--orange);
+      border-color: rgba(255, 145, 0, 0.45);
+      background: rgba(255, 145, 0, 0.1);
+    }
+
+    /* Navigation Tabs */
+    .tabs {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(11, 17, 23, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      z-index: 100;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .tabs-inner {
+      width: 100%;
+      max-width: 560px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 4px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1);
+      border-color: rgba(0, 229, 255, 0.25);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Alignment Banner */
+    .align-banner {
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+
+    .align-banner.aligned {
+      background: rgba(0, 230, 118, 0.14);
+      border-color: var(--green);
+      box-shadow: 0 0 22px rgba(0, 230, 118, 0.25);
+    }
+
+    .align-banner.turn {
+      background: rgba(255, 145, 0, 0.1);
+      border-color: rgba(255, 145, 0, 0.5);
+    }
+
+    .align-main {
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      font-family: var(--mono);
+    }
+
+    .align-banner.aligned .align-main {
+      color: var(--green);
+    }
+
+    .align-banner.turn .align-main {
+      color: var(--orange);
+    }
+
+    .align-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Radar Canvas */
+    .radar-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 360px;
+      aspect-ratio: 1 / 1;
+      margin: 6px auto 4px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas#radarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 50%;
+    }
+
+    /* Compact circular readouts below the compass; never cover the radar. */
+    .mini-telemetry {
+      position: static;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 10px auto 2px;
+      font-family: var(--mono);
+      pointer-events: none;
+    }
+    .mini-title {
+      grid-column: 1 / -1;
+      color: var(--cyan);
+      font-size: .65rem;
+      font-weight: 800;
+      letter-spacing: .5px;
+      text-align: center;
+      margin-bottom: 1px;
+    }
+    .mini-row {
+      aspect-ratio: 1 / 1;
+      min-width: 0;
+      max-width: 92px;
+      width: 100%;
+      justify-self: center;
+      border: 1px solid rgba(0,229,255,.42);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 25%, rgba(0,229,255,.13), rgba(8,14,20,.96) 72%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 7px 4px;
+      color: var(--text-muted);
+      font-size: .57rem;
+      line-height: 1.15;
+      text-align: center;
+      overflow: hidden;
+    }
+    .mini-row span { text-transform: uppercase; letter-spacing: .35px; }
+    .mini-row strong {
+      color: var(--cyan);
+      font-size: clamp(.68rem, 3vw, .9rem);
+      font-weight: 900;
+      text-align: center;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+    }
+    .mini-note {
+      grid-column: 1 / -1;
+      margin-top: 1px;
+      color: var(--orange);
+      font: .58rem/1.35 var(--font);
+      text-align: center;
+    }
+
+    @media (orientation: landscape) and (max-height: 600px) {
+      .app-container { max-width: 100%; padding: 6px 10px 58px; gap: 7px; }
+      .header { padding: 6px 10px; }
+      .tab-panel { gap: 7px; }
+      #tab-compass .card { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(190px, .85fr); column-gap: 12px; align-items: center; }
+      #tab-compass .card-title { grid-column: 1 / -1; }
+      #tab-compass .radar-wrap { grid-column: 1; grid-row: 2; width: min(46vh, 100%); max-width: 46vh; margin: 0 auto; }
+      #tab-compass .mini-telemetry { grid-column: 1; grid-row: 3; width: min(100%, 330px); margin-top: 2px; }
+      #tab-compass .metrics-grid, #tab-compass .btn-row, #tab-compass #simControls, #tab-compass .card > div:last-child { grid-column: 2; }
+      #tab-compass .metrics-grid { margin-top: 0 !important; }
+      #tab-compass .mini-row { max-width: 78px; }
+      .tabs { padding-top: 3px; padding-bottom: 3px; }
+      .tab-btn { padding: 5px 3px; }
+    }
+
+    /* Telemetry Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metrics-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .metric-value {
+      font-family: var(--mono);
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .metric-value.cyan { color: var(--cyan); }
+    .metric-value.green { color: var(--green); }
+    .metric-value.orange { color: var(--orange); }
+
+    .metric-value.sm {
+      font-size: 0.95rem;
+    }
+
+    /* Controls & Forms */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .form-group label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--cyan);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      height: 28px;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--cyan);
+      color: #061018;
+      border-color: var(--cyan);
+    }
+
+    .btn-success {
+      background: rgba(0, 230, 118, 0.16);
+      color: var(--green);
+      border-color: rgba(0, 230, 118, 0.45);
+    }
+
+    .btn-warning {
+      background: rgba(255, 145, 0, 0.14);
+      color: var(--orange);
+      border-color: rgba(255, 145, 0, 0.45);
+    }
+
+    .btn-danger {
+      background: rgba(255, 61, 87, 0.12);
+      color: var(--red);
+      border-color: rgba(255, 61, 87, 0.4);
+    }
+
+    .btn-secondary {
+      background: var(--bg-input);
+      color: var(--text);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* Tower List */
+    .tower-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tower-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tower-item.active {
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.08);
+    }
+
+    .tower-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tower-name {
+      font-weight: 800;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tower-coords {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .tower-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .icon-btn.select {
+      color: var(--cyan);
+      border-color: rgba(0, 229, 255, 0.35);
+    }
+
+    .icon-btn.del {
+      color: var(--red);
+      border-color: rgba(255, 61, 87, 0.35);
+    }
+
+    /* Guide */
+    .guide-item {
+      border-left: 3px solid var(--cyan);
+      padding: 4px 0 4px 12px;
+      margin-bottom: 12px;
+    }
+
+    .guide-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .guide-item h4 {
+      margin: 0 0 4px 0;
+      font-size: 0.9rem;
+      color: var(--cyan);
+    }
+
+    .guide-item p {
+      margin: 0;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #c8d6e5;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #172330;
+      color: var(--text);
+      border: 1px solid var(--cyan);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .helper-text {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+      margin-top: 4px;
+    }
+
+    .badge-inline {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--cyan);
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="22" x2="12" y2="2"></line>
+            <line x1="5" y1="6" x2="19" y2="6"></line>
+            <line x1="7" y1="10" x2="17" y2="10"></line>
+            <line x1="9" y1="14" x2="15" y2="14"></line>
+            <circle cx="12" cy="2" r="1.5" fill="#00e5ff"></circle>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">YagiAlign 4G Pro</div>
+          <div class="brand-sub" id="activeTowerLabel">Sin radiobase activa</div>
+        </div>
+      </div>
+      <div id="sensorBadge" class="status-pill warn">BRÚJULA: OFF</div>
+    </header>
+
+    <!-- TAB 1: BRÚJULA / APUNTADO -->
+    <section id="tab-compass" class="tab-panel active">
+      <!-- Alignment Status Banner -->
+      <div id="alignBanner" class="align-banner">
+        <div id="alignMainText" class="align-main">ESPERANDO DATOS</div>
+        <div id="alignSubText" class="align-sub">Activa la brújula o fija tu GPS y una radiobase objetivo.</div>
+      </div>
+
+      <!-- Radar Card -->
+      <div class="card">
+        <div class="card-title">
+          <span>Radar de Orientación Yagi</span>
+          <span class="badge-inline" id="modeBadge">SENSOR</span>
+        </div>
+
+        <div class="radar-wrap">
+          <canvas id="radarCanvas"></canvas>
+        </div>
+        <aside class="mini-telemetry" aria-label="Lecturas compactas debajo de la brújula">
+          <div class="mini-title">RADIOBASE OBJETIVO · LECTURAS DE ALINEACIÓN</div>
+          <div class="mini-row"><span>Torre</span><strong id="miniTower">--</strong></div>
+          <div class="mini-row"><span>Azimut</span><strong id="miniAz">--°</strong></div>
+          <div class="mini-row"><span>Rumbo</span><strong id="miniHeading">--°</strong></div>
+          <div class="mini-row"><span>Error</span><strong id="miniError">--°</strong></div>
+          <div class="mini-row"><span>Distancia</span><strong id="miniDistance">--</strong></div>
+          <div class="mini-row"><span>GPS ±</span><strong id="miniGps">--</strong></div>
+          <div class="mini-note">Datos de objetivo y orientación. No representan la celda LTE conectada; RSRP, RSRQ, SINR y banda requieren integración Android nativa.</div>
+        </aside>
+
+        <!-- Telemetry -->
+        <div class="metrics-grid" style="margin-top: 10px;">
+          <div class="metric-box">
+            <div class="metric-label">Azimut Obj.</div>
+            <div class="metric-value cyan" id="valTargetAz">--°</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Tu Rumbo</div>
+            <div class="metric-value" id="valHeading">--°</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Distancia</div>
+            <div class="metric-value orange" id="valDistance">--</div>
+          </div>
+        </div>
+
+        <!-- Compass Actions -->
+        <div class="btn-row" style="margin-top: 12px;">
+          <button id="btnEnableCompass" class="btn btn-primary" type="button">
+            Activar Brújula
+          </button>
+          <button id="btnToggleSim" class="btn btn-secondary" type="button">
+            Modo Manual
+          </button>
+        </div>
+
+        <!-- Manual Simulation Slider -->
+        <div id="simControls" style="display: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);">
+          <div class="switch-row">
+            <span>Ajuste manual de rumbo (prueba)</span>
+            <span class="badge-inline" id="simHeadingVal">0°</span>
+          </div>
+          <input id="simSlider" type="range" min="0" max="359" value="0" step="1" />
+          <div class="helper-text">Usa este deslizador si tu navegador bloquea el magnetómetro o para probar la alineación en escritorio.</div>
+        </div>
+
+        <!-- Tolerance Selector -->
+        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);">
+          <div class="switch-row">
+            <span>Tolerancia de alineación: <strong id="tolLabel" style="color: var(--green);">±5°</strong></span>
+            <span style="color: var(--text-muted); font-size: 0.72rem;">Vibración al alinear</span>
+          </div>
+          <input id="tolSlider" type="range" min="2" max="15" value="5" step="1" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GPS / ANTENA -->
+    <section id="tab-gps" class="tab-panel">
+
+      <div class="card" id="cellSignalCard">
+        <div class="card-title">Señal LTE en tiempo real <span id="cellSignalStatus">SIN LECTURA</span></div>
+        <div class="metrics-grid">
+          <div class="metric"><div class="metric-label">RSSNR</div><div class="metric-value" id="cellRssnr">--</div><div class="metric-unit">dB</div></div>
+          <div class="metric"><div class="metric-label">RSRQ</div><div class="metric-value" id="cellRsrq">--</div><div class="metric-unit">dB</div></div>
+          <div class="metric"><div class="metric-label">RSRP</div><div class="metric-value" id="cellRsrp">--</div><div class="metric-unit">dBm</div></div>
+        </div>
+        <p class="helper-text">Lecturas reales proporcionadas por el módem. Android y el operador pueden limitar la actualización o la lista de celdas vecinas.</p>
+      </div>
+
+      <div class="card" id="cellInventoryCard">
+        <div class="card-title">Celdas detectadas <span id="cellCountBadge">0</span></div>
+        <div id="cellInventoryStatus" class="helper-text">Esperando datos del módem Android…</div>
+        <div id="cellInventoryList" class="tower-list"></div>
+        <p class="helper-text">La celda marcada como CONECTADA es la que Android identifica como registrada. Las demás son celdas que el módem informa como visibles; no todos los teléfonos las exponen.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Posición Global de la Antena (GPS)</span>
+          <span class="badge-inline" id="gpsStatusBadge">GPS INACTIVO</span>
+        </div>
+
+        <div class="metrics-grid-2" style="margin-bottom: 10px;">
+          <div class="metric-box">
+            <div class="metric-label">Latitud Actual</div>
+            <div class="metric-value sm cyan" id="gpsLat">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Longitud Actual</div>
+            <div class="metric-value sm cyan" id="gpsLon">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Precisión</div>
+            <div class="metric-value sm orange" id="gpsAcc">--</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Altitud</div>
+            <div class="metric-value sm" id="gpsAlt">--</div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom: 12px;">
+          <button id="btnStartGps" class="btn btn-primary" type="button">Iniciar GPS</button>
+          <button id="btnSaveCurrentGps" class="btn btn-success" type="button">Fijar Posición</button>
+        </div>
+
+        <div style="border-top: 1px solid var(--border); padding-top: 12px;">
+          <div class="card-title" style="margin-bottom: 8px;">Coordenadas Fijadas / Edición Manual</div>
+          <div class="metrics-grid-2">
+            <div class="form-group">
+              <label for="antLatInput">Latitud Antena</label>
+              <input id="antLatInput" type="number" step="0.000001" placeholder="Ej. 23.113592" />
+            </div>
+            <div class="form-group">
+              <label for="antLonInput">Longitud Antena</label>
+              <input id="antLonInput" type="number" step="0.000001" placeholder="Ej. -82.431020" />
+            </div>
+          </div>
+          <button id="btnApplyAntManual" class="btn btn-secondary btn-full" type="button">
+            Guardar Coordenadas de Antena
+          </button>
+          <div class="helper-text">
+            Sugerencia: Para mayor exactitud, sal a la azotea a cielo abierto y espera a que la precisión baje de ±10m antes de fijar la posición.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: RADIOBASES / OBJETIVOS -->
+    <section id="tab-towers" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Agregar / Editar Radiobase Objetivo</span>
+        </div>
+        <div class="form-group">
+          <label for="towerNameInput">Nombre de la Radiobase</label>
+          <input id="towerNameInput" type="text" placeholder="Ej. Torre Playa B3" maxlength="40" />
+        </div>
+        <div class="metrics-grid-2">
+          <div class="form-group">
+            <label for="towerLatInput">Latitud</label>
+            <input id="towerLatInput" type="number" step="0.000001" placeholder="23.120450" />
+          </div>
+          <div class="form-group">
+            <label for="towerLonInput">Longitud</label>
+            <input id="towerLonInput" type="number" step="0.000001" placeholder="-82.425100" />
+          </div>
+        </div>
+        <button id="btnSaveTower" class="btn btn-primary btn-full" type="button">
+          Guardar y Seleccionar Radiobase
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Radiobases Guardadas (Offline)</span>
+          <span class="badge-inline" id="towerCountBadge">0</span>
+        </div>
+        <div id="towerList" class="tower-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GUÍA RF -->
+    <section id="tab-map" class="tab-panel">
+      <div class="card">
+        <div class="card-title">Mapa satelital · Radiobases</div>
+        <p class="helper-text">El mapa usa una capa satelital alternativa sin API key. Necesita Internet para cargar imágenes; tus radiobases guardadas siguen disponibles sin conexión.</p>
+        <button id="btnOpenNativeMap" class="btn btn-primary" type="button">Abrir mapa</button>
+        <div class="metrics-grid" style="margin-top:12px">
+          <div class="metric"><div class="metric-label">GPS</div><div class="metric-value" id="mapGpsStatus">NO GPS</div></div>
+          <div class="metric"><div class="metric-label">Radiobases guardadas</div><div class="metric-value" id="mapTowerCount">0</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-guide" class="tab-panel">
+      <div class="card">
+        <div class="card-title"><span>Guía Técnica RF — Antena Yagi 4G</span></div>
+
+        <div class="guide-item">
+          <h4>1. Calibración de la Brújula (Muy Importante)</h4>
+          <p>En la azotea, aleja el teléfono de tubos metálicos, el mástil de la antena, techos de zinc y cables eléctricos antes de leer el rumbo. Mueve el teléfono dibujando un <strong>"8"</strong> en el aire varias veces para calibrar el magnetómetro.</p>
+        </div>
+
+        <div class="guide-item">
+          <h4>2. Polarización de la Antena Yagi</h4>
+          <p>Las radiobases 4G suelen usar polarización cruzada (±45°) o vertical. Si solo tienes una Yagi simple, pruébala primero en <strong>vertical</strong> (elementos apuntando arriba/abajo) y luego en <strong>horizontal</strong> o inclinada a <strong>45°</strong> hasta lograr el mejor valor de señal.</p>
+        </div>
+
+        <div class="guide-item">
+          <h4>3. Altura y Línea de Vista (Zona de Fresnel)</h4>
+          <p>Eleva la antena lo más posible por encima de tanques de agua, árboles y paredes. En bandas altas (ej. 1800 MHz / B3), incluso una rama o una pared cercana atenúa fuertemente la señal.</p>
+        </div>
+
+        <div class="guide-item">
+          <h4>4. Ajuste Fino con RSRP y SINR</h4>
+          <p>Una vez que <strong>YagiAlign 4G Pro</strong> te marque <strong>¡ALINEADO!</strong> en verde, gira la antena muy despacio (±5° izquierda/derecha) esperando 3 segundos entre cada movimiento y observando el <strong>RSRP</strong> (potencia, más cerca de -80 dBm es mejor) y el <strong>SINR</strong> (calidad, más alto es mejor) en tu módem o app de red.</p>
+        </div>
+
+        <div class="guide-item">
+          <h4>5. Pérdidas por Cable Coaxial</h4>
+          <p>Mientras más corto y grueso sea el cable coaxial (ej. LMR-400 o RG-6 corto con buenos conectores), menos señal se pierde antes de llegar al módem.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="tabs" aria-label="Navegación principal">
+    <div class="tabs-inner">
+      <button class="tab-btn active" data-tab="compass" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+        <span>Brújula</span>
+      </button>
+      <button class="tab-btn" data-tab="gps" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line></svg>
+        <span>GPS</span>
+      </button>
+      <button class="tab-btn" data-tab="towers" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"></path></svg>
+        <span>Torres</span>
+      </button>
+      <button class="tab-btn" data-tab="map" type="button"><span>🛰️</span><span>MAPA</span></button>
+      <button class="tab-btn" data-tab="guide" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+        <span>Guía RF</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------- Storage Keys ----------
+      const STORAGE_ANT = 'yagialign_antenna_v1';
+      const STORAGE_TOWERS = 'yagialign_towers_v1';
+      const STORAGE_ACTIVE_TOWER = 'yagialign_active_tower_v1';
+      const STORAGE_TOL = 'yagialign_tolerance_v1';
+
+      // ---------- App State ----------
+      const state = {
+        gpsWatchId: null,
+        liveGps: { lat: null, lon: null, acc: null, alt: null },
+        antenna: { lat: null, lon: null },
+        towers: [],
+        activeTowerId: null,
+        heading: 0,
+        hasSensorHeading: false,
+        headingIsAbsolute: false,
+        simMode: false,
+        simHeading: 0,
+        tolerance: 5,
+        wasAligned: false,
+        lastVibrateTime: 0,
+        compassListening: false,
+        lastCellScan: null,
+        cellHistory: []
+      };
+
+      // ---------- DOM Elements ----------
+      const el = {
+        toast: document.getElementById('toast'),
+        activeTowerLabel: document.getElementById('activeTowerLabel'),
+        sensorBadge: document.getElementById('sensorBadge'),
+        modeBadge: document.getElementById('modeBadge'),
+        alignBanner: document.getElementById('alignBanner'),
+        alignMainText: document.getElementById('alignMainText'),
+        alignSubText: document.getElementById('alignSubText'),
+        radarCanvas: document.getElementById('radarCanvas'),
+        valTargetAz: document.getElementById('valTargetAz'),
+        valHeading: document.getElementById('valHeading'),
+        valDistance: document.getElementById('valDistance'),
+        miniTower: document.getElementById('miniTower'),
+        miniAz: document.getElementById('miniAz'),
+        miniHeading: document.getElementById('miniHeading'),
+        miniError: document.getElementById('miniError'),
+        miniDistance: document.getElementById('miniDistance'),
+        miniGps: document.getElementById('miniGps'),
+        btnEnableCompass: document.getElementById('btnEnableCompass'),
+        btnToggleSim: document.getElementById('btnToggleSim'),
+        simControls: document.getElementById('simControls'),
+        simSlider: document.getElementById('simSlider'),
+        simHeadingVal: document.getElementById('simHeadingVal'),
+        tolSlider: document.getElementById('tolSlider'),
+        tolLabel: document.getElementById('tolLabel'),
+        // GPS
+        gpsStatusBadge: document.getElementById('gpsStatusBadge'),
+        gpsLat: document.getElementById('gpsLat'),
+        gpsLon: document.getElementById('gpsLon'),
+        gpsAcc: document.getElementById('gpsAcc'),
+        gpsAlt: document.getElementById('gpsAlt'),
+        btnStartGps: document.getElementById('btnStartGps'),
+        btnSaveCurrentGps: document.getElementById('btnSaveCurrentGps'),
+        antLatInput: document.getElementById('antLatInput'),
+        antLonInput: document.getElementById('antLonInput'),
+        btnApplyAntManual: document.getElementById('btnApplyAntManual'),
+        // Towers
+        towerNameInput: document.getElementById('towerNameInput'),
+        towerLatInput: document.getElementById('towerLatInput'),
+        towerLonInput: document.getElementById('towerLonInput'),
+        btnSaveTower: document.getElementById('btnSaveTower'),
+        towerList: document.getElementById('towerList'),
+        towerCountBadge: document.getElementById('towerCountBadge')
+      };
+
+      // ---------- Utility: Escape HTML ----------
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // ---------- Utility: Toast ----------
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('show');
+        }, 2800);
+      }
+
+      // ---------- Utility: Geodesy (Haversine & Initial Bearing) ----------
+      function toRad(deg) { return (deg * Math.PI) / 180; }
+      function toDeg(rad) { return (rad * 180) / Math.PI; }
+
+      function normalizeAngle(deg) {
+        let a = deg % 360;
+        if (a < 0) a += 360;
+        return a;
+      }
+
+      function angleDiff(current, target) {
+        return (target - current + 540) % 360 - 180;
+      }
+
+      function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+      }
+
+      function calculateBearing(lat1, lon1, lat2, lon2) {
+        const phi1 = toRad(lat1);
+        const phi2 = toRad(lat2);
+        const dLon = toRad(lon2 - lon1);
+        const y = Math.sin(dLon) * Math.cos(phi2);
+        const x =
+          Math.cos(phi1) * Math.sin(phi2) -
+          Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
+        return normalizeAngle(toDeg(Math.atan2(y, x)));
+      }
+
+      function formatDistance(meters) {
+        if (meters === null || isNaN(meters)) return '--';
+        if (meters < 1000) return `${Math.round(meters)} m`;
+        return `${(meters / 1000).toFixed(2)} km`;
+      }
+
+      // ---------- Persistence ----------
+      function loadState() {
+        try {
+          const ant = JSON.parse(localStorage.getItem(STORAGE_ANT));
+          if (ant && typeof ant.lat === 'number' && typeof ant.lon === 'number') {
+            state.antenna = ant;
+            el.antLatInput.value = ant.lat.toFixed(6);
+            el.antLonInput.value = ant.lon.toFixed(6);
+          }
+
+          const towers = JSON.parse(localStorage.getItem(STORAGE_TOWERS));
+          if (Array.isArray(towers) && towers.length > 0) {
+            state.towers = towers;
+          } else {
+            state.towers = [
+              {
+                id: 'enb-401568',
+                name: 'eNB 401568:3 (B3 1800MHz · PCI 447)',
+                lat: 23.021800,
+                lon: -82.398200
+              },
+              {
+                id: 'enb-401554',
+                name: 'eNB 401554 (B3 LTE)',
+                lat: 23.035500,
+                lon: -82.396500
+              }
+            ];
+            saveTowers();
+          }
+
+          const activeId = localStorage.getItem(STORAGE_ACTIVE_TOWER);
+          if (activeId && state.towers.some(t => t.id === activeId)) {
+            state.activeTowerId = activeId;
+          } else {
+            state.activeTowerId = state.towers[0] ? state.towers[0].id : null;
+          }
+
+          const tol = parseInt(localStorage.getItem(STORAGE_TOL), 10);
+          if (!isNaN(tol) && tol >= 2 && tol <= 15) {
+            state.tolerance = tol;
+            el.tolSlider.value = String(tol);
+            el.tolLabel.textContent = `±${tol}°`;
+          }
+        } catch (err) {
+          console.error('Error loading localStorage:', err);
+        }
+      }
+
+      function saveAntenna() {
+        try {
+          localStorage.setItem(STORAGE_ANT, JSON.stringify(state.antenna));
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function saveTowers() {
+        try {
+          localStorage.setItem(STORAGE_TOWERS, JSON.stringify(state.towers));
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function saveActiveTowerId() {
+        try {
+          if (state.activeTowerId) {
+            localStorage.setItem(STORAGE_ACTIVE_TOWER, state.activeTowerId);
+          } else {
+            localStorage.removeItem(STORAGE_ACTIVE_TOWER);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function getActiveTower() {
+        return state.towers.find(t => t.id === state.activeTowerId) || null;
+      }
+
+      // ---------- UI: Tabs ----------
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById(`tab-${tab}`).classList.add('active');
+          if (tab === 'compass') {
+            resizeCanvas();
+            renderRadar();
+          }
+        });
+      });
+
+      // ---------- UI: Render Towers ----------
+      function renderTowers() {
+        el.towerCountBadge.textContent = String(state.towers.length);
+        const active = getActiveTower();
+        el.activeTowerLabel.textContent = active ? `Objetivo: ${active.name}` : 'Sin radiobase activa';
+
+        if (state.towers.length === 0) {
+          el.towerList.innerHTML = '<div class="helper-text">No hay radiobases guardadas todavía. Agrega una arriba.</div>';
+          return;
+        }
+
+        el.towerList.innerHTML = '';
+        state.towers.forEach(t => {
+          const isActive = t.id === state.activeTowerId;
+          const item = document.createElement('div');
+          item.className = 'tower-item' + (isActive ? ' active' : '');
+
+          item.innerHTML = `
+            <div class="tower-info">
+              <div class="tower-name">${escapeHtml(t.name)}</div>
+              <div class="tower-coords">${t.lat.toFixed(6)}, ${t.lon.toFixed(6)}</div>
+            </div>
+            <div class="tower-actions">
+              <button type="button" class="icon-btn select">${isActive ? 'Activa' : 'Usar'}</button>
+              <button type="button" class="icon-btn del">Borrar</button>
+            </div>
+          `;
+
+          item.querySelector('.select').addEventListener('click', () => {
+            state.activeTowerId = t.id;
+            saveActiveTowerId();
+            renderTowers();
+            updateTelemetry();
+            showToast(`Objetivo: ${t.name}`);
+          });
+
+          item.querySelector('.del').addEventListener('click', () => {
+            state.towers = state.towers.filter(x => x.id !== t.id);
+            if (state.activeTowerId === t.id) {
+              state.activeTowerId = state.towers[0] ? state.towers[0].id : null;
+              saveActiveTowerId();
+            }
+            saveTowers();
+            renderTowers();
+            updateTelemetry();
+            showToast('Radiobase eliminada');
+          });
+
+          el.towerList.appendChild(item);
+        });
+      }
+
+      // ---------- Add Tower ----------
+      el.btnSaveTower.addEventListener('click', () => {
+        const name = el.towerNameInput.value.trim();
+        const lat = parseFloat(el.towerLatInput.value);
+        const lon = parseFloat(el.towerLonInput.value);
+
+        if (!name) {
+          showToast('Escribe un nombre para la radiobase.');
+          return;
+        }
+        if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          showToast('Coordenadas de radiobase inválidas.');
+          return;
+        }
+
+        const newTower = {
+          id: 'tw-' + Date.now(),
+          name,
+          lat,
+          lon
+        };
+        state.towers.unshift(newTower);
+        state.activeTowerId = newTower.id;
+        saveTowers();
+        saveActiveTowerId();
+        el.towerNameInput.value = '';
+        el.towerLatInput.value = '';
+        el.towerLonInput.value = '';
+        renderTowers();
+        updateTelemetry();
+        showToast(`Guardada: ${name}`);
+      });
+
+      // ---------- Secure-origin check for browser sensors ----------
+      // Android Chrome does not reliably expose GPS / motion sensors to downloaded
+      // content:// or file:// documents. HTTPS is required for dependable access.
+      function hasTrustedSensorOrigin() {
+        const localHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        return location.protocol === 'https:' || (location.protocol === 'http:' && localHost);
+      }
+
+      function sensorOriginMessage(sensorName) {
+        return `${sensorName}: esta app se abrió como archivo descargado (${location.protocol}). Chrome puede bloquear sus permisos. Publícala/ábrela desde una dirección HTTPS y vuelve a autorizar el permiso.`;
+      }
+
+      // ---------- GPS Handling (robust Android / Chrome) ----------
+      function gpsErrorMessage(err) {
+        if (!hasTrustedSensorOrigin()) {
+          return sensorOriginMessage('GPS');
+        }
+        if (!err) return 'No se pudo leer el GPS. Comprueba ubicación y permisos.';
+        if (err.code === 1) return 'Permiso de ubicación denegado. En Android: Ajustes > Aplicaciones > Chrome > Permisos > Ubicación; actívala. En Chrome, abre Información del sitio > Permisos > Ubicación > Permitir y recarga la app.';
+        if (err.code === 2) return 'Ubicación no disponible. Activa el GPS, sal a cielo abierto y vuelve a intentarlo.';
+        if (err.code === 3) return 'El GPS tardó demasiado. Mantén el teléfono a cielo abierto y espera unos segundos más.';
+        return 'Error de GPS. Comprueba los permisos y vuelve a intentarlo.';
+      }
+
+      function updateGpsPosition(pos) {
+        const c = pos.coords;
+        state.liveGps = {
+          lat: c.latitude,
+          lon: c.longitude,
+          acc: c.accuracy,
+          alt: c.altitude
+        };
+        el.gpsLat.textContent = c.latitude.toFixed(6);
+        el.gpsLon.textContent = c.longitude.toFixed(6);
+        el.gpsAcc.textContent = Number.isFinite(c.accuracy) ? `±${Math.round(c.accuracy)} m` : '--';
+        el.gpsAlt.textContent = Number.isFinite(c.altitude) ? `${Math.round(c.altitude)} m` : 'N/D';
+        el.gpsStatusBadge.textContent = c.accuracy <= 10 ? 'GPS MUY PRECISO' :
+          c.accuracy <= 25 ? 'GPS PRECISO' : 'GPS ACTIVO';
+        el.gpsStatusBadge.style.color = c.accuracy <= 25 ? 'var(--green)' : 'var(--orange)';
+
+        // Do not overwrite a previously saved antenna position automatically.
+        if (state.antenna.lat === null || state.antenna.lon === null) {
+          state.antenna = { lat: c.latitude, lon: c.longitude };
+          el.antLatInput.value = c.latitude.toFixed(6);
+          el.antLonInput.value = c.longitude.toFixed(6);
+          saveAntenna();
+        }
+        updateTelemetry();
+      }
+
+      function startGps() {
+        if (!navigator.geolocation) {
+          showToast('Este navegador no ofrece servicio de ubicación.');
+          return;
+        }
+        if (!hasTrustedSensorOrigin()) {
+          el.gpsStatusBadge.textContent = 'REQUIERE HTTPS';
+          showToast(sensorOriginMessage('GPS'));
+          return;
+        }
+        if (state.gpsWatchId !== null) {
+          navigator.geolocation.clearWatch(state.gpsWatchId);
+          state.gpsWatchId = null;
+          el.btnStartGps.textContent = 'Iniciar GPS';
+          el.gpsStatusBadge.textContent = 'GPS PAUSADO';
+          return;
+        }
+
+        el.gpsStatusBadge.textContent = 'BUSCANDO GPS...';
+        el.btnStartGps.textContent = 'Detener GPS';
+        showToast('Buscando ubicación. La primera lectura puede tardar.');
+
+        // A one-shot request gives a quick first fix; watchPosition then keeps it updated.
+        navigator.geolocation.getCurrentPosition(
+          updateGpsPosition,
+          err => {
+            console.warn('GPS initial fix:', err);
+            el.gpsStatusBadge.textContent = 'SIGUIENDO BÚSQUEDA';
+            showToast(gpsErrorMessage(err));
+          },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+        );
+
+        state.gpsWatchId = navigator.geolocation.watchPosition(
+          updateGpsPosition,
+          err => {
+            console.warn('GPS watch error:', err);
+            el.gpsStatusBadge.textContent = err.code === 1 ? 'PERMISO DENEGADO' : 'GPS SIN SEÑAL';
+            showToast(gpsErrorMessage(err));
+            if (err.code === 1) {
+              navigator.geolocation.clearWatch(state.gpsWatchId);
+              state.gpsWatchId = null;
+              el.btnStartGps.textContent = 'Iniciar GPS';
+            }
+          },
+          { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 }
+        );
+      }
+
+      el.btnStartGps.addEventListener('click', startGps);
+
+      el.btnSaveCurrentGps.addEventListener('click', () => {
+        if (state.liveGps.lat === null || state.liveGps.lon === null) {
+          showToast('Primero inicia el GPS y espera una lectura válida.');
+          return;
+        }
+        state.antenna = { lat: state.liveGps.lat, lon: state.liveGps.lon };
+        el.antLatInput.value = state.antenna.lat.toFixed(6);
+        el.antLonInput.value = state.antenna.lon.toFixed(6);
+        saveAntenna();
+        updateTelemetry();
+        showToast(`Posición fijada. Precisión GPS: ±${Math.round(state.liveGps.acc || 0)} m.`);
+      });
+
+      el.btnApplyAntManual.addEventListener('click', () => {
+        const lat = parseFloat(el.antLatInput.value);
+        const lon = parseFloat(el.antLonInput.value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          showToast('Coordenadas de antena inválidas.');
+          return;
+        }
+        state.antenna = { lat, lon };
+        saveAntenna();
+        updateTelemetry();
+        showToast('Coordenadas de antena guardadas.');
+      });
+
+      // ---------- Compass / DeviceOrientation ----------
+      let lastAbsoluteHeadingAt = 0;
+
+      function handleOrientation(event) {
+        if (state.simMode) return;
+        if (!event || event.alpha === null && typeof event.webkitCompassHeading !== 'number') return;
+
+        let compassHeading = null;
+        let isAbsolute = false;
+
+        // iOS Safari exposes a calibrated compass heading directly.
+        if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
+          compassHeading = event.webkitCompassHeading;
+          isAbsolute = true;
+        } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+          // Android Chrome: alpha is a true compass direction only for absolute events.
+          compassHeading = normalizeAngle(360 - event.alpha);
+          isAbsolute = event.absolute === true || event.type === 'deviceorientationabsolute';
+        }
+
+        if (compassHeading === null) return;
+        if (isAbsolute) {
+          lastAbsoluteHeadingAt = Date.now();
+          state.headingIsAbsolute = true;
+        } else {
+          // Never replace a fresh absolute reading with a relative orientation reading.
+          if (Date.now() - lastAbsoluteHeadingAt < 3000) return;
+          state.headingIsAbsolute = false;
+        }
+
+        state.heading = normalizeAngle(compassHeading);
+        state.hasSensorHeading = true;
+        el.sensorBadge.textContent = isAbsolute ? 'BRÚJULA: OK' : 'RUMBO RELATIVO';
+        el.sensorBadge.className = isAbsolute ? 'status-pill ok' : 'status-pill warn';
+        updateTelemetry();
+      }
+
+      async function enableCompass() {
+        if (typeof DeviceOrientationEvent === 'undefined') {
+          el.sensorBadge.textContent = 'SENSOR NO DISPONIBLE';
+          el.sensorBadge.className = 'status-pill warn';
+          showToast('Este navegador no expone sensores de orientación. Prueba Chrome actualizado en Android.');
+          return;
+        }
+        if (!hasTrustedSensorOrigin()) {
+          el.sensorBadge.textContent = 'REQUIERE HTTPS';
+          el.sensorBadge.className = 'status-pill warn';
+          showToast(sensorOriginMessage('Brújula'));
+          return;
+        }
+        try {
+          // iOS requires permission to be requested directly from a user gesture.
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const response = await DeviceOrientationEvent.requestPermission();
+            if (response !== 'granted') {
+              showToast('Permiso de orientación denegado. Abre la app desde HTTPS; en Chrome revisa Información del sitio > Permisos y permite Movimiento/orientación si aparece. Después recarga.');
+              return;
+            }
+          }
+
+          if (!state.compassListening) {
+            // Listen to both: browsers differ in which event they dispatch.
+            window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+            window.addEventListener('deviceorientation', handleOrientation, true);
+            state.compassListening = true;
+          }
+
+          state.simMode = false;
+          el.simControls.style.display = 'none';
+          el.modeBadge.textContent = 'SENSOR';
+          el.btnToggleSim.textContent = 'Modo Manual';
+          el.sensorBadge.textContent = 'BUSCANDO SENSOR...';
+          el.sensorBadge.className = 'status-pill warn';
+          showToast('Sensor activado. Esperando lectura; mueve el teléfono en forma de 8 para calibrar.');
+
+          // Detect unsupported / blocked sensors instead of displaying a false zero-degree heading.
+          setTimeout(() => {
+            if (!state.hasSensorHeading && !state.simMode) {
+              el.sensorBadge.textContent = 'SIN LECTURA';
+              el.sensorBadge.className = 'status-pill warn';
+              showToast('No llegan datos de la brújula. Revisa HTTPS, permisos y sensores del teléfono.');
+            }
+          }, 5000);
+        } catch (err) {
+          console.error('Compass permission/error:', err);
+          showToast('No se pudo activar la brújula. Comprueba los permisos del navegador.');
+        }
+      }
+
+      el.btnEnableCompass.addEventListener('click', enableCompass);
+
+      function toggleSimMode(forceState) {
+        state.simMode = typeof forceState === 'boolean' ? forceState : !state.simMode;
+        if (state.simMode) {
+          el.simControls.style.display = 'block';
+          el.modeBadge.textContent = 'MANUAL';
+          el.btnToggleSim.textContent = 'Usar Sensor';
+          el.sensorBadge.textContent = 'MODO MANUAL';
+          el.sensorBadge.className = 'status-pill ok';
+          state.heading = state.simHeading;
+          updateTelemetry();
+        } else {
+          el.simControls.style.display = 'none';
+          el.modeBadge.textContent = 'SENSOR';
+          el.btnToggleSim.textContent = 'Modo Manual';
+          if (!state.hasSensorHeading) {
+            el.sensorBadge.textContent = 'BRÚJULA: OFF';
+            el.sensorBadge.className = 'status-pill warn';
+          }
+          updateTelemetry();
+        }
+      }
+
+      el.btnToggleSim.addEventListener('click', () => toggleSimMode());
+
+      el.simSlider.addEventListener('input', () => {
+        state.simHeading = parseInt(el.simSlider.value, 10) || 0;
+        el.simHeadingVal.textContent = `${state.simHeading}°`;
+        if (state.simMode) {
+          state.heading = state.simHeading;
+          updateTelemetry();
+        }
+      });
+
+      el.tolSlider.addEventListener('input', () => {
+        state.tolerance = parseInt(el.tolSlider.value, 10) || 5;
+        el.tolLabel.textContent = `±${state.tolerance}°`;
+        try {
+          localStorage.setItem(STORAGE_TOL, String(state.tolerance));
+        } catch (e) {}
+        updateTelemetry();
+      });
+
+      // ---------- Radar Canvas ----------
+      function resizeCanvas() {
+        const canvas = el.radarCanvas;
+        const rect = canvas.getBoundingClientRect();
+        const width = rect.width > 0 ? rect.width : 320;
+        const height = rect.height > 0 ? rect.height : 320;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+      }
+
+      function renderRadar() {
+        const canvas = el.radarCanvas;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        if (canvas.width === 0 || canvas.height === 0) {
+          resizeCanvas();
+        }
+        const w = canvas.width;
+        const h = canvas.height;
+        if (w === 0 || h === 0) return;
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = Math.min(w, h) * 0.44;
+        const dpr = window.devicePixelRatio || 1;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Background disk
+        const bgGrad = ctx.createRadialGradient(cx, cy, r * 0.08, cx, cy, r * 1.12);
+        bgGrad.addColorStop(0, '#0f1c26');
+        bgGrad.addColorStop(1, '#080e14');
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.08, 0, Math.PI * 2);
+        ctx.fillStyle = bgGrad;
+        ctx.fill();
+        ctx.lineWidth = 2 * dpr;
+        ctx.strokeStyle = '#1e2d3d';
+        ctx.stroke();
+
+        // Concentric radar rings
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+        ctx.lineWidth = 1 * dpr;
+        [0.33, 0.66, 1.0].forEach(frac => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * frac, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        // Crosshair axes
+        ctx.strokeStyle = 'rgba(138, 160, 181, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy);
+        ctx.lineTo(cx + r, cy);
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx, cy + r);
+        ctx.stroke();
+
+        // Degree ticks
+        for (let deg = 0; deg < 360; deg += 5) {
+          const rad = toRad(deg - 90);
+          const isMajor = deg % 30 === 0;
+          const isMid = deg % 15 === 0;
+          const inner = r * (isMajor ? 0.89 : isMid ? 0.93 : 0.96);
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(rad) * inner, cy + Math.sin(rad) * inner);
+          ctx.lineTo(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r);
+          ctx.strokeStyle = isMajor ? 'rgba(0, 229, 255, 0.65)' : 'rgba(138, 160, 181, 0.25)';
+          ctx.lineWidth = (isMajor ? 2 : 1) * dpr;
+          ctx.stroke();
+        }
+
+        // Cardinal Labels (N, E, S, O)
+        ctx.font = `800 ${13 * dpr}px ui-monospace, Menlo, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const cardinals = [
+          { label: 'N', deg: 0, color: '#ff3d57' },
+          { label: 'E', deg: 90, color: '#8aa0b5' },
+          { label: 'S', deg: 180, color: '#8aa0b5' },
+          { label: 'O', deg: 270, color: '#8aa0b5' }
+        ];
+        cardinals.forEach(c => {
+          const rad = toRad(c.deg - 90);
+          const tr = r * 0.77;
+          ctx.fillStyle = c.color;
+          ctx.fillText(c.label, cx + Math.cos(rad) * tr, cy + Math.sin(rad) * tr);
+        });
+
+        // Target Tower Azimuth & Alignment
+        const tower = getActiveTower();
+        let targetAz = null;
+        let isAligned = false;
+        if (tower && state.antenna.lat !== null && state.antenna.lon !== null) {
+          targetAz = calculateBearing(state.antenna.lat, state.antenna.lon, tower.lat, tower.lon);
+          const diff = angleDiff(state.heading, targetAz);
+          isAligned = Math.abs(diff) <= state.tolerance;
+
+          const tRad = toRad(targetAz - 90);
+
+          // Tolerance sector cone around target azimuth
+          const tolRad = toRad(state.tolerance);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, tRad - tolRad, tRad + tolRad);
+          ctx.closePath();
+          ctx.fillStyle = isAligned ? 'rgba(0, 230, 118, 0.22)' : 'rgba(255, 145, 0, 0.14)';
+          ctx.fill();
+
+          // Dashed reference line to target
+          ctx.save();
+          ctx.setLineDash([5 * dpr, 5 * dpr]);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(tRad) * r, cy + Math.sin(tRad) * r);
+          ctx.strokeStyle = isAligned ? '#00e676' : 'rgba(255, 145, 0, 0.7)';
+          ctx.lineWidth = 2 * dpr;
+          ctx.stroke();
+          ctx.restore();
+
+          // Target marker dot (CellMapper style: green center, red border)
+          const mx = cx + Math.cos(tRad) * r;
+          const my = cy + Math.sin(tRad) * r;
+          ctx.beginPath();
+          ctx.arc(mx, my, 10 * dpr, 0, Math.PI * 2);
+          ctx.fillStyle = '#00e676';
+          ctx.fill();
+          ctx.lineWidth = 3 * dpr;
+          ctx.strokeStyle = isAligned ? '#ffffff' : '#ff3d57';
+          ctx.stroke();
+
+          // Label next to tower dot
+          ctx.font = `800 ${11 * dpr}px ui-monospace, Menlo, monospace`;
+          ctx.fillStyle = '#eef4f8';
+          ctx.textAlign = 'center';
+          const lx = cx + Math.cos(tRad) * (r * 0.78);
+          const ly = cy + Math.sin(tRad) * (r * 0.78);
+          ctx.fillText(tower.name.replace(' (Objetivo)', '').replace(' (B3 LTE)', ''), lx, ly);
+        }
+
+        // Dynamic pointing line following phone heading
+        const hRad = toRad(state.heading - 90);
+        const lineColor = isAligned ? '#00e676' : '#00e5ff';
+
+        ctx.save();
+        ctx.shadowColor = lineColor;
+        ctx.shadowBlur = 12 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(hRad) * (r * 0.98), cy + Math.sin(hRad) * (r * 0.98));
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 4 * dpr;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Arrowhead at the tip of the pointing line
+        const tipX = cx + Math.cos(hRad) * (r * 1.0);
+        const tipY = cy + Math.sin(hRad) * (r * 1.0);
+        const headLen = 12 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(
+          tipX - headLen * Math.cos(hRad - Math.PI / 6),
+          tipY - headLen * Math.sin(hRad - Math.PI / 6)
+        );
+        ctx.lineTo(
+          tipX - headLen * Math.cos(hRad + Math.PI / 6),
+          tipY - headLen * Math.sin(hRad + Math.PI / 6)
+        );
+        ctx.closePath();
+        ctx.fillStyle = lineColor;
+        ctx.fill();
+        ctx.restore();
+
+        // Center antenna origin dot
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7 * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2 * dpr;
+        ctx.strokeStyle = lineColor;
+        ctx.stroke();
+      }
+
+      // ---------- Telemetry & Alignment Logic ----------
+      function updateTelemetry() {
+        const tower = getActiveTower();
+        const headingRounded = Math.round(normalizeAngle(state.heading)) % 360;
+        el.valHeading.textContent = (state.hasSensorHeading || state.simMode) ? `${headingRounded}°` : '--°';
+        el.miniTower.textContent = tower ? tower.name : 'Sin objetivo';
+        el.miniHeading.textContent = (state.hasSensorHeading || state.simMode) ? `${headingRounded}°` : '--°';
+        el.miniGps.textContent = Number.isFinite(state.liveGps.acc) ? `±${Math.round(state.liveGps.acc)} m` : '--';
+
+        if (!tower || state.antenna.lat === null || state.antenna.lon === null) {
+          el.valTargetAz.textContent = '--°';
+          el.valDistance.textContent = '--';
+          el.miniAz.textContent = '--°';
+          el.miniError.textContent = '--°';
+          el.miniDistance.textContent = '--';
+          el.alignBanner.className = 'align-banner';
+          el.alignMainText.textContent = 'FALTA GPS O TORRE';
+          el.alignSubText.textContent = 'Ve a la pestaña GPS para fijar tu antena y a Torres para elegir la radiobase.';
+          renderRadar();
+          return;
+        }
+
+        const targetAz = calculateBearing(state.antenna.lat, state.antenna.lon, tower.lat, tower.lon);
+        const distM = calculateDistanceMeters(state.antenna.lat, state.antenna.lon, tower.lat, tower.lon);
+        el.valTargetAz.textContent = `${Math.round(targetAz)}°`;
+        el.valDistance.textContent = formatDistance(distM);
+        el.miniAz.textContent = `${Math.round(targetAz)}°`;
+        el.miniDistance.textContent = formatDistance(distM);
+        el.miniError.textContent = (state.hasSensorHeading || state.simMode) ? `${Math.abs(Math.round(angleDiff(state.heading, targetAz)))}°` : '--°';
+
+        if (!state.hasSensorHeading && !state.simMode) {
+          el.alignBanner.className = 'align-banner';
+          el.alignMainText.textContent = `AZIMUT: ${Math.round(targetAz)}°`;
+          el.alignSubText.textContent = 'Toca "Activar Brújula" o usa el "Modo Manual" para alinear.';
+          renderRadar();
+          return;
+        }
+
+        const diff = angleDiff(state.heading, targetAz);
+        const absDiff = Math.abs(Math.round(diff));
+
+        if (Math.abs(diff) <= state.tolerance) {
+          el.alignBanner.className = 'align-banner aligned';
+          el.alignMainText.textContent = '¡ALINEADO!';
+          el.alignSubText.textContent = `${state.headingIsAbsolute || state.simMode ? 'Apuntando a' : 'Rumbo relativo; verifica con brújula real:'} ${tower.name} (desvío ${absDiff}°)`;
+
+          const now = Date.now();
+          if (!state.wasAligned) {
+            try {
+              if (window.AndroidBridge && typeof AndroidBridge.vibrate === 'function') {
+                AndroidBridge.vibrate();
+              } else if (typeof navigator.vibrate === 'function') {
+                navigator.vibrate([120, 60, 120]);
+              }
+            } catch (e) { console.warn('Vibración no disponible:', e); }
+            state.lastVibrateTime = now;
+          }
+          state.wasAligned = true;
+        } else {
+          state.wasAligned = false;
+          el.alignBanner.className = 'align-banner turn';
+          if (diff > 0) {
+            el.alignMainText.textContent = `Gira ${absDiff}° a la DERECHA ↻`;
+          } else {
+            el.alignMainText.textContent = `↺ Gira ${absDiff}° a la IZQUIERDA`;
+          }
+          el.alignSubText.textContent = `Objetivo: ${tower.name} (${Math.round(targetAz)}°)`;
+        }
+
+        renderRadar();
+      }
+
+
+      // Native Android compass events: avoid relying on WebView's synthetic DeviceOrientationEvent.
+      window.addEventListener('nativeCompass', (event) => {
+        if (state.simMode || !event || !event.detail) return;
+        const heading = Number(event.detail.heading);
+        if (!Number.isFinite(heading)) return;
+        state.heading = normalizeAngle(heading);
+        state.headingIsAbsolute = true;
+        state.hasSensorHeading = true;
+        el.sensorBadge.textContent = 'BRÚJULA: OK';
+        el.sensorBadge.className = 'status-pill ok';
+        updateTelemetry();
+      });
+
+      // ---------- Android native integrations ----------
+      const mapBtn = document.getElementById('btnOpenNativeMap');
+      if (mapBtn) {
+        mapBtn.addEventListener('click', () => {
+          const payload = {
+            lat: state.liveGps.lat,
+            lon: state.liveGps.lon,
+            towers: state.towers.map(t => ({
+              name: t.name, lat: t.lat, lon: t.lon,
+              active: t.id === state.activeTowerId
+            })),
+            cells: state.lastCellScan ? state.lastCellScan.cells : [],
+            measurements: state.cellHistory.slice(-500)
+          };
+          if (window.AndroidBridge && typeof AndroidBridge.openMap === 'function') {
+            AndroidBridge.openMap(JSON.stringify(payload));
+          } else {
+            showToast('El mapa nativo estará disponible en el APK Android.');
+          }
+        });
+      }
+
+      function renderNativeCellSignal(data) {
+        try {
+          const d = typeof data === 'string' ? JSON.parse(data) : data;
+          const put = (id, value, suffix='') => {
+            const node = document.getElementById(id);
+            const unavailable = value === null || value === undefined || value === -2147483648 || value === 2147483647 || value === 'null';
+            if (node) node.textContent = unavailable ? '--' : `${value}${suffix}`;
+          };
+          put('cellRssnr', d.rssnr, ''); put('cellRsrq', d.rsrq, ''); put('cellRsrp', d.rsrp, '');
+          const status = document.getElementById('cellSignalStatus');
+          if (status) status.textContent = d.networkType || 'ANDROID';
+        } catch (e) { console.warn('Cell signal payload invalid', e); }
+      }
+      function renderNativeCellInfo(data) {
+        try {
+          const d = typeof data === 'string' ? JSON.parse(data) : data;
+          state.lastCellScan = d;
+          renderNativeCellSignal(d);
+          const badge = document.getElementById('cellCountBadge');
+          const status = document.getElementById('cellInventoryStatus');
+          const list = document.getElementById('cellInventoryList');
+          if (badge) badge.textContent = String(d.count || 0);
+          if (status) status.textContent = d.status || 'Lectura recibida';
+          if (list) {
+            list.innerHTML = '';
+            (d.cells || []).forEach((cell, index) => {
+              const ident = cell.identity || {}, sig = cell.signal || {};
+              const idValue = ident.ci ?? ident.nci ?? ident.cid ?? ident.basestationId ?? 'ID no disponible';
+              const row = document.createElement('div');
+              row.className = 'tower-item';
+              const main = document.createElement('div');
+              const title = document.createElement('strong');
+              title.textContent = `${cell.technology || 'RED'} · ${cell.registered ? 'CONECTADA' : 'VECINA'} · ${idValue}`;
+              const detail = document.createElement('small');
+              const vals = [];
+              if (ident.pci !== undefined && ident.pci !== null) vals.push(`PCI ${ident.pci}`);
+              if (ident.tac !== undefined && ident.tac !== null) vals.push(`TAC ${ident.tac}`);
+              if (ident.earfcn !== undefined && ident.earfcn !== null) vals.push(`EARFCN ${ident.earfcn}`);
+              if (ident.nrarfcn !== undefined && ident.nrarfcn !== null) vals.push(`NRARFCN ${ident.nrarfcn}`);
+              if (sig.rsrp !== undefined && sig.rsrp !== null && sig.rsrp !== 'null') vals.push(`RSRP ${sig.rsrp} dBm`);
+              if (sig.rsrq !== undefined && sig.rsrq !== null && sig.rsrq !== 'null') vals.push(`RSRQ ${sig.rsrq} dB`);
+              if (sig.rssnr !== undefined && sig.rssnr !== null && sig.rssnr !== 'null') vals.push(`SINR ${sig.rssnr} dB`);
+              detail.textContent = vals.join(' · ') || 'Identidad disponible; métricas limitadas por el módem';
+              main.appendChild(title); main.appendChild(detail); row.appendChild(main); list.appendChild(row);
+            });
+          }
+          // Save a real measurement only when GPS coordinates are available.
+          const gps = state.liveGps;
+          if (gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lon) && (d.cells || []).length) {
+            const serving = (d.cells || []).find(c => c.registered) || (d.cells || [])[0];
+            const key = serving ? `${serving.technology}-${JSON.stringify(serving.identity || {})}` : 'unknown';
+            const previous = state.cellHistory[state.cellHistory.length - 1];
+            const now = Date.now();
+            if (!previous || now - previous.time > 15000 || previous.cellKey !== key) {
+              const sig = serving.signal || {};
+              state.cellHistory.push({time: now, lat: gps.lat, lon: gps.lon, accuracy: gps.acc, cellKey: key,
+                technology: serving.technology, registered: !!serving.registered,
+                cellId: (serving.identity || {}).ci ?? (serving.identity || {}).nci ?? (serving.identity || {}).cid ?? null,
+                rsrp: sig.rsrp ?? null, rsrq: sig.rsrq ?? null, sinr: sig.rssnr ?? sig.sinr ?? sig.ssSinr ?? null});
+              if (state.cellHistory.length > 2000) state.cellHistory = state.cellHistory.slice(-2000);
+              try { localStorage.setItem('yagialign_cell_history_v1', JSON.stringify(state.cellHistory)); } catch (_) {}
+            }
+          }
+        } catch (e) { console.warn('Cell inventory payload invalid', e); }
+      }
+      window.renderNativeCellSignal = renderNativeCellSignal;
+      window.renderNativeCellInfo = renderNativeCellInfo;
+      try { state.cellHistory = JSON.parse(localStorage.getItem('yagialign_cell_history_v1') || '[]'); } catch (_) { state.cellHistory = []; }
+      window.addEventListener('nativeLocation', event => {
+        const d = event.detail || {};
+        if (Number.isFinite(d.latitude) && Number.isFinite(d.longitude)) {
+          state.liveGps = {lat:d.latitude, lon:d.longitude, acc:d.accuracy, alt:d.altitude};
+          const gpsStatus = document.getElementById('mapGpsStatus'); if (gpsStatus) gpsStatus.textContent = 'ACTIVO';
+        }
+      });
+
+      // On Android, use the native compass sensor bridge. Browser mode keeps the
+      // original DeviceOrientation implementation.
+      if (window.AndroidBridge && typeof AndroidBridge.startCompass === 'function') {
+        const originalEnableCompass = enableCompass;
+        enableCompass = async function() {
+          try {
+            window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+            window.addEventListener('deviceorientation', handleOrientation, true);
+            state.compassListening = true;
+            AndroidBridge.startCompass();
+            state.simMode = false;
+            el.simControls.style.display = 'none';
+            el.modeBadge.textContent = 'SENSOR';
+            el.btnToggleSim.textContent = 'Modo Manual';
+            el.sensorBadge.textContent = 'BUSCANDO SENSOR...';
+            el.sensorBadge.className = 'status-pill warn';
+          } catch (e) {
+            originalEnableCompass();
+          }
+        };
+      }
+
+      if (window.AndroidBridge && typeof AndroidBridge.startCellSignal === 'function') {
+        try { AndroidBridge.startCellSignal(); } catch (e) {}
+      }
+
+      // ---------- Init ----------
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        renderRadar();
+      });
+
+      window.addEventListener('load', () => {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Offline cache no disponible:', err));
+        }
+        loadState();
+        if (!hasTrustedSensorOrigin()) {
+          el.gpsStatusBadge.textContent = 'REQUIERE HTTPS';
+          el.sensorBadge.textContent = 'REQUIERE HTTPS';
+          el.sensorBadge.className = 'status-pill warn';
+        }
+        renderTowers();
+        resizeCanvas();
+        updateTelemetry();
+        setTimeout(() => {
+          resizeCanvas();
+          renderRadar();
+        }, 150);
+      });
+    })();
+  </script>
+</body>
+</html>
