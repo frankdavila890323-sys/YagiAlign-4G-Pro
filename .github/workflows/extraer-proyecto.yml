@@ -15,45 +15,52 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Extraer proyecto
+      - name: Extraer proyecto Android
         run: |
           ZIP_FILE="YagiAlign_4G_Pro_GitHub_Corregido.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "No se encuentra el ZIP"
+            echo "ERROR: No se encuentra el ZIP"
             exit 1
           fi
 
           mkdir -p /tmp/yagi_extract
           unzip -q "$ZIP_FILE" -d /tmp/yagi_extract
 
-          GRADLEW=$(find /tmp/yagi_extract -name gradlew -type f | head -n 1)
+          PROJECT_FILE=$(find /tmp/yagi_extract \
+            -type f -name "settings.gradle.kts" \
+            -print -quit)
 
-          if [ -z "$GRADLEW" ]; then
-            echo "No se encontró gradlew dentro del ZIP"
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: No se encontró settings.gradle.kts"
             exit 1
           fi
 
-          PROJECT_ROOT=$(dirname "$GRADLEW")
+          PROJECT_ROOT=$(dirname "$PROJECT_FILE")
+
+          echo "Proyecto encontrado en: $PROJECT_ROOT"
 
           rsync -a \
             --exclude='.git/' \
             --exclude='.github/' \
-            --exclude='YagiAlign_4G_Pro_GitHub_Corregido.zip' \
             "$PROJECT_ROOT/" ./
 
-          chmod +x gradlew
-          rm -f "$ZIP_FILE"
+          echo "Extracción completada"
+
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
 
       - name: Guardar proyecto en GitHub
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No hay cambios para guardar"
+            echo "No hay cambios nuevos"
           else
-            git commit -m "Extraer proyecto Android en la raiz"
+            git commit -m "Corregir extraccion del proyecto Android"
             git push
           fi
