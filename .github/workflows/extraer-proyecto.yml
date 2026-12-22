@@ -1,5 +1,4 @@
-
-name: Extraer proyecto Android
+name: Preparar proyecto Android
 
 on:
   workflow_dispatch:
@@ -10,57 +9,41 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
-
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Extraer proyecto Android
+      - name: Validar y extraer ZIP del proyecto
+        shell: bash
         run: |
-          ZIP_FILE="YagiAlign_4G_Pro_GitHub_Corregido.zip"
-
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: No se encuentra el ZIP"
-            exit 1
-          fi
-
+          set -euo pipefail
+          ZIP_FILE="YagiAlign_4G_Pro_Nuevo_Repositorio.zip"
+          test -f "$ZIP_FILE" || { echo "ERROR: Falta el ZIP"; exit 1; }
+          unzip -t "$ZIP_FILE"
           mkdir -p /tmp/yagi_extract
           unzip -q "$ZIP_FILE" -d /tmp/yagi_extract
-
-          PROJECT_FILE=$(find /tmp/yagi_extract \
-            -type f -name "settings.gradle.kts" \
-            -print -quit)
-
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: No se encontró settings.gradle.kts"
-            exit 1
-          fi
-
-          PROJECT_ROOT=$(dirname "$PROJECT_FILE")
-
-          echo "Proyecto encontrado en: $PROJECT_ROOT"
-
+          PROJECT_FILE="$(find /tmp/yagi_extract -type f -name settings.gradle.kts -print -quit)"
+          test -n "$PROJECT_FILE"
+          PROJECT_ROOT="$(dirname "$PROJECT_FILE")"
+          test -f "$PROJECT_ROOT/app/build.gradle.kts"
+          test -f "$PROJECT_ROOT/app/src/main/AndroidManifest.xml"
+          test -f "$PROJECT_ROOT/app/src/main/java/com/frankdavila/yagialign4gpro/MainActivity.kt"
           rsync -a \
             --exclude='.git/' \
-            --exclude='.github/' \
+            --exclude='.github/workflows/extraer-proyecto.yml' \
             "$PROJECT_ROOT/" ./
-
-          echo "Extracción completada"
-
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
-          test -f app/src/main/AndroidManifest.xml
+          test -f .github/workflows/android-build.yml
 
-      - name: Guardar proyecto en GitHub
+      - name: Guardar archivos del proyecto
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
           git add -A
-
           if git diff --cached --quiet; then
-            echo "No hay cambios nuevos"
+            echo "No hay cambios que guardar"
           else
-            git commit -m "Corregir extraccion del proyecto Android"
+            git commit -m "Preparar proyecto YagiAlign 4G Pro"
             git push
           fi
