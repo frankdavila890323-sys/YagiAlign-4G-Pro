@@ -9,7 +9,9 @@ android {
 
     compileSdk = 35
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+    }
 
     val openCellIdKey = providers.gradleProperty("OPENCELLID_API_KEY").orElse("").get()
 
@@ -19,7 +21,12 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.1.0"
-        buildConfigField("String", "OPENCELLID_API_KEY", "\"${openCellIdKey}\"")
+
+        buildConfigField(
+            "String",
+            "OPENCELLID_API_KEY",
+            "\"${openCellIdKey}\""
+        )
     }
 
     compileOptions {
@@ -30,6 +37,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+// CORRECCIÓN: fuerza Java 17 en todas las tareas Java.
+tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+    sourceCompatibility = "17"
+    targetCompatibility = "17"
 }
 
 dependencies {
