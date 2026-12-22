@@ -9,12 +9,17 @@ android {
 
     compileSdk = 35
 
+    buildFeatures { buildConfig = true }
+
+    val openCellIdKey = providers.gradleProperty("OPENCELLID_API_KEY").orElse("").get()
+
     defaultConfig {
         applicationId = "com.frankdavila.yagialign4gpro"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = "1.1.0"
+        buildConfigField("String", "OPENCELLID_API_KEY", "\"${openCellIdKey}\"")
     }
 
     compileOptions {

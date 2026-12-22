@@ -920,6 +920,7 @@
         lastVibrateTime: 0,
         compassListening: false,
         lastCellScan: null,
+        servingCellLocation: null,
         cellHistory: []
       };
 
@@ -1711,6 +1712,7 @@
             try {
               if (window.AndroidBridge && typeof AndroidBridge.vibrate === 'function') {
                 AndroidBridge.vibrate();
+              if (typeof AndroidBridge.beep === 'function') AndroidBridge.beep();
               } else if (typeof navigator.vibrate === 'function') {
                 navigator.vibrate([120, 60, 120]);
               }
@@ -1758,6 +1760,7 @@
               active: t.id === state.activeTowerId
             })),
             cells: state.lastCellScan ? state.lastCellScan.cells : [],
+            servingCell: state.servingCellLocation,
             measurements: state.cellHistory.slice(-500)
           };
           if (window.AndroidBridge && typeof AndroidBridge.openMap === 'function') {
@@ -1836,6 +1839,19 @@
       window.renderNativeCellSignal = renderNativeCellSignal;
       window.renderNativeCellInfo = renderNativeCellInfo;
       try { state.cellHistory = JSON.parse(localStorage.getItem('yagialign_cell_history_v1') || '[]'); } catch (_) { state.cellHistory = []; }
+      window.addEventListener('nativeCellLocation', event => {
+        const d = event.detail || {};
+        if (Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lon))) {
+          state.servingCellLocation = {lat:Number(d.lat), lon:Number(d.lon), technology:d.technology || '', cellKey:d.cellKey || '', samples:d.samples || 0, range:d.range || null, source:'OpenCellID'};
+          const node = document.getElementById('cellInventoryStatus');
+          if (node) node.textContent = 'Radiobase localizada en OpenCellID · ' + (d.cache ? 'caché local' : 'consulta en línea');
+        } else {
+          state.servingCellLocation = null;
+          const node = document.getElementById('cellInventoryStatus');
+          if (node) node.textContent = 'Ubicación de radiobase no disponible en la base consultada.';
+        }
+      });
+
       window.addEventListener('nativeLocation', event => {
         const d = event.detail || {};
         if (Number.isFinite(d.latitude) && Number.isFinite(d.longitude)) {

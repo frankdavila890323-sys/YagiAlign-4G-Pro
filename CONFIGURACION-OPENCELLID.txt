@@ -1,0 +1,18 @@
+YAGIALIGN 4G PRO - CONFIGURACION DE GEOLOCALIZACION DE CELDAS
+
+El mapa Leaflet sigue cargándose desde Internet (unpkg.com y respaldo jsDelivr). No se ha empaquetado Leaflet dentro del APK.
+
+Para habilitar la búsqueda automática de la radiobase conectada:
+1. Crear una cuenta en OpenCellID y obtener una API key desde su panel.
+2. En GitHub: Settings > Secrets and variables > Actions > New repository secret.
+3. Nombre exacto: OPENCELLID_API_KEY
+4. Valor: pegar la clave API.
+5. Ejecutar el workflow Android APK.
+
+IMPORTANTE: la clave se incorpora al APK durante la compilación y puede extraerse de una aplicación distribuida. No utilizar una clave con permisos sensibles ni una cuenta con facturación/privilegios importantes. Para distribución pública, lo correcto es interponer un servicio backend propio que proteja la clave.
+
+OpenCellID puede no tener todas las celdas. La ubicación devuelta es una estimación registrada de la celda, no una confirmación física del emplazamiento de la antena ni del sector exacto. Si no hay coincidencia, la app informa que la ubicación no está disponible y no inventa coordenadas. Las coordenadas encontradas se guardan localmente para reutilización sin conexión.
+
+La consulta requiere MCC, MNC, LAC/TAC y Cell ID completo. Algunas combinaciones 5G NSA/SA y algunos fabricantes pueden no exponer todos los campos a Android; en esos casos no se realiza consulta.
+
+La respuesta de OpenCellID requiere atribución CC BY-SA 4.0 cuando se muestra o comparte. La pantalla de mapa identifica OpenCellID como fuente.

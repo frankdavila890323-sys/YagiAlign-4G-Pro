@@ -27,6 +27,10 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var web: WebView
@@ -37,6 +41,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private val cellHandler = Handler(Looper.getMainLooper())
     private var cellScanRunning = false
     private val permissionRequest = 41
+    private val cellLookupExecutor = Executors.newSingleThreadExecutor()
+    private val lookupInFlight = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -183,6 +189,78 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         return out
     }
 
+    private fun lookupRegisteredCell(cell: JSONObject) {
+        val apiKey = BuildConfig.OPENCELLID_API_KEY.trim()
+        if (apiKey.isEmpty()) return
+        val identity = cell.optJSONObject("identity") ?: return
+        val technology = cell.optString("technology", "").uppercase()
+        val mcc = identity.optString("mcc", "").toIntOrNull() ?: return
+        val mnc = identity.optString("mnc", "").toIntOrNull() ?: return
+        val area = if (technology == "NR5G") identity.optString("tac", "") else
+            identity.optString("tac", identity.optString("lac", ""))
+        val cellId = when (technology) {
+            "LTE" -> identity.optString("ci", "")
+            "NR5G" -> identity.optString("nci", "")
+            else -> identity.optString("cid", "")
+        }
+        val areaId = area.toLongOrNull() ?: return
+        val fullCellId = cellId.toLongOrNull() ?: return
+        if (areaId < 0 || fullCellId <= 0) return
+        val key = "$technology-$mcc-$mnc-$areaId-$fullCellId"
+        val prefs = getSharedPreferences("cell_location_cache", Context.MODE_PRIVATE)
+        val cached = prefs.getString(key, null)
+        if (cached != null) {
+            try {
+                val result = JSONObject(cached).put("cache", true).put("cellKey", key)
+                dispatchCellLocation(result)
+                return
+            } catch (_: Exception) { }
+        }
+        val lastMiss = prefs.getLong("$key:miss", 0L)
+        if (System.currentTimeMillis() - lastMiss < 6L * 60L * 60L * 1000L) {
+            dispatchCellLocation(JSONObject().put("available", false).put("cellKey", key).put("cache", true))
+            return
+        }
+        synchronized(lookupInFlight) { if (!lookupInFlight.add(key)) return }
+        cellLookupExecutor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                val radio = when (technology) { "LTE" -> "LTE"; "NR5G" -> "NR"; "WCDMA" -> "UMTS"; "GSM" -> "GSM"; else -> "" }
+                val query = "key=${URLEncoder.encode(apiKey, "UTF-8")}&mcc=$mcc&mnc=$mnc&lac=$areaId&cellid=$fullCellId" +
+                    (if (radio.isNotEmpty()) "&radio=$radio" else "") + "&format=json"
+                connection = (URL("https://opencellid.org/cell/get?$query").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000; readTimeout = 10000; requestMethod = "GET"
+                }
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val result = JSONObject(body)
+                val lat = result.optDouble("lat", Double.NaN)
+                val lon = result.optDouble("lon", Double.NaN)
+                if (lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0) {
+                    result.put("technology", technology).put("cellKey", key).put("cache", false)
+                    prefs.edit().putString(key, result.toString()).apply()
+                    dispatchCellLocation(result)
+                } else {
+                    prefs.edit().putLong("$key:miss", System.currentTimeMillis()).apply()
+                    dispatchCellLocation(JSONObject().put("available", false).put("cellKey", key))
+                }
+            } catch (_: Exception) {
+                prefs.edit().putLong("$key:miss", System.currentTimeMillis()).apply()
+                dispatchCellLocation(JSONObject().put("available", false).put("cellKey", key))
+            } finally {
+                connection?.disconnect()
+                synchronized(lookupInFlight) { lookupInFlight.remove(key) }
+            }
+        }
+    }
+
+    private fun dispatchCellLocation(result: JSONObject) {
+        runOnUiThread {
+            if (::web.isInitialized) web.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('nativeCellLocation',{detail:${result}}));", null
+            )
+        }
+    }
+
     private fun publishCellInfo(infos: List<CellInfo>?, source: String) {
         val cells = JSONArray()
         infos?.forEach { try { cells.put(cellToJson(it)) } catch (_: Exception) {} }
@@ -190,6 +268,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         val payload = JSONObject().put("cells", cells).put("count", cells.length()).put("source", source)
             .put("updatedAt", System.currentTimeMillis()).put("status", if (cells.length() == 0) "SIN CELDAS DISPONIBLES" else "LECTURA ACTUALIZADA")
         if (registered != null) {
+            lookupRegisteredCell(registered)
             payload.put("serving", registered)
             val sig = registered.optJSONObject("signal") ?: JSONObject()
             payload.put("rsrp", sig.opt("rsrp")).put("rsrq", sig.opt("rsrq"))
@@ -226,6 +305,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     override fun onDestroy() {
         sensorManager.unregisterListener(this)
         cellHandler.removeCallbacksAndMessages(null)
+        cellLookupExecutor.shutdownNow()
         cellScanRunning = false
         super.onDestroy()
     }
@@ -240,6 +320,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             }
         }
         @JavascriptInterface fun stopVibration() { (getSystemService(Context.VIBRATOR_SERVICE) as Vibrator).cancel() }
+        @JavascriptInterface fun beep() {
+            runOnUiThread {
+                try {
+                    val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)
+                    tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 180)
+                    Handler(Looper.getMainLooper()).postDelayed({ tone.release() }, 300)
+                } catch (_: Exception) { }
+            }
+        }
         @JavascriptInterface fun startCellSignal() { runOnUiThread { this@MainActivity.startCellSignal() } }
         @JavascriptInterface fun openMap(payload: String) {
             runOnUiThread { val intent = Intent(this@MainActivity, MapsActivity::class.java); intent.putExtra("payload", payload); startActivity(intent) }
