@@ -1,4 +1,3 @@
-XML
 
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -24,8 +23,6 @@ XML
 
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,42
-            A6,6 0,1 1,54 54
-            A6,6 0,1 1,54 42Z" />
+        android:pathData="M54,42 A6,6 0,1 1,54 54 A6,6 0,1 1,54 42Z" />
 
 </vector>
